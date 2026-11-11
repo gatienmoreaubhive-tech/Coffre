@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Coffre">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Coffre</title>
+<style>
+:root{--bg:#000;--card:#111113;--card2:#1c1c1e;--line:#1d1d20;--txt:#fff;--sub:#8e8e93;--dim:#48484c;--bad:#ff453a;--ok:#32d74b;
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--txt);height:100%}
+body{font-family:-apple-system,"SF Pro Text","SF Pro Display",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+input,textarea,select,button{font:inherit;color:inherit}
+input,textarea{-webkit-user-select:text;user-select:text}
+button{background:none;border:0;cursor:pointer}
+.hidden{display:none!important}
+svg{display:block}
+
+/* ---------- lock ---------- */
+#lock{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;padding:calc(var(--st) + 24px) 28px calc(var(--sb) + 24px);background:#000;z-index:50}
+.logo{width:64px;height:64px;border-radius:18px;background:#fff;display:grid;place-items:center;margin-bottom:28px}
+#lock h1{font-size:34px;font-weight:700;letter-spacing:-.8px;margin-bottom:8px}
+#lock p.lead{color:var(--sub);font-size:16px;line-height:1.4;margin-bottom:32px}
+.field{width:100%;background:var(--card2);border:1px solid transparent;border-radius:14px;padding:16px;font-size:17px;outline:none;margin-bottom:12px}
+.field:focus{border-color:#3a3a3c}
+.btn{width:100%;background:#fff;color:#000;border-radius:999px;padding:16px;font-size:17px;font-weight:600;margin-top:8px;transition:opacity .15s}
+.btn:active{opacity:.7}
+.btn.ghost{background:var(--card2);color:#fff}
+.btn.danger{background:var(--card2);color:var(--bad)}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin:4px 2px 0}
+.note{color:var(--sub);font-size:13px;line-height:1.45;margin-top:18px}
+.link{color:var(--sub);font-size:14px;text-decoration:underline;margin-top:22px;align-self:center}
+.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+
+/* ---------- main ---------- */
+#app{padding:calc(var(--st) + 10px) 0 calc(var(--sb) + 110px)}
+.top{display:flex;justify-content:space-between;align-items:center;padding:6px 20px 0}
+.top .brand{font-size:15px;font-weight:600;color:var(--sub)}
+.icons{display:flex;gap:6px}
+.ib{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--card2)}
+.ib:active{opacity:.6}
+.hero{padding:18px 20px 22px}
+.hero .num{font-size:52px;font-weight:700;letter-spacing:-2px;line-height:1}
+.hero .lbl{color:var(--sub);font-size:16px;margin-top:6px}
+.search{margin:0 20px;display:flex;align-items:center;gap:10px;background:var(--card2);border-radius:14px;padding:0 14px}
+.search input{flex:1;background:none;border:0;outline:none;padding:13px 0;font-size:17px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:16px 20px 6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:9px 15px;border-radius:999px;background:var(--card2);font-size:15px;font-weight:500;white-space:nowrap}
+.chip.on{background:#fff;color:#000}
+.chip small{opacity:.55;margin-left:5px;font-size:13px}
+.sec{padding:0 44px 0 20px}
+.sec h3{font-size:13px;font-weight:600;color:var(--sub);letter-spacing:.4px;padding:22px 0 6px;scroll-margin-top:calc(var(--st) + 10px)}
+.row{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);width:100%;text-align:left}
+.row:last-child{border-bottom:0}
+.row:active{opacity:.55}
+.av{flex:none;width:44px;height:44px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-weight:600;font-size:17px}
+.row .t{flex:1;min-width:0}
+.row .n{font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .e{font-size:14px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.row .c{font-size:12px;color:var(--sub);background:var(--card2);padding:4px 9px;border-radius:999px;flex:none}
+.empty{text-align:center;color:var(--sub);padding:60px 30px;font-size:16px;line-height:1.5}
+.empty b{display:block;color:#fff;font-size:20px;margin-bottom:8px}
+#idx{position:fixed;right:2px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;padding:6px 4px;z-index:5;touch-action:none}
+#idx span{font-size:11px;font-weight:600;line-height:15px;width:18px;text-align:center;color:var(--dim)}
+#idx span.has{color:#fff}
+#bubble{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);width:84px;height:84px;border-radius:22px;background:rgba(40,40,42,.92);display:grid;place-items:center;font-size:40px;font-weight:700;pointer-events:none;opacity:0;transition:opacity .2s;z-index:6}
+#bubble.on{opacity:1}
+#fab{position:fixed;left:20px;right:20px;bottom:calc(var(--sb) + 18px);background:#fff;color:#000;border-radius:999px;padding:17px;font-size:17px;font-weight:600;display:flex;justify-content:center;align-items:center;gap:8px;z-index:8;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+#fab:active{opacity:.8}
+#preview{margin:12px 20px 0;padding:12px 14px;border-radius:14px;background:#2a1f00;color:#ffd60a;font-size:13px;line-height:1.4}
+
+/* ---------- sheets ---------- */
+.sheet{position:fixed;inset:0;background:#000;z-index:20;transform:translateY(100%);transition:transform .32s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;visibility:hidden}
+.sheet.open{transform:none;visibility:visible}
+.sh{display:flex;justify-content:space-between;align-items:center;padding:calc(var(--st) + 12px) 14px 10px;min-height:56px}
+.sh button{font-size:17px;padding:8px 6px;color:#fff}
+.sh button.s{font-weight:600}
+.sh button:disabled{opacity:.35}
+.sh .tt{font-size:17px;font-weight:600}
+.sb{flex:1;overflow-y:auto;padding:4px 20px calc(var(--sb) + 30px);-webkit-overflow-scrolling:touch}
+.big{font-size:34px;font-weight:700;letter-spacing:-.8px;margin:6px 0 4px;word-break:break-word}
+.subt{color:var(--sub);font-size:15px;margin-bottom:26px}
+.card{background:var(--card);border-radius:18px;margin-bottom:12px;overflow:hidden}
+.kv{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.kv:last-child{border-bottom:0}
+.kv .l{flex:1;min-width:0}
+.kv .k{font-size:13px;color:var(--sub);margin-bottom:4px}
+.kv .v{font-size:17px;word-break:break-all;-webkit-user-select:text;user-select:text}
+.kv .v.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:16px}
+.mini{width:38px;height:38px;border-radius:50%;background:var(--card2);display:grid;place-items:center;flex:none}
+.mini:active{opacity:.6}
+.lab{font-size:13px;color:var(--sub);margin:18px 4px 8px}
+.pw{position:relative}
+.pw .field{padding-right:56px}
+.pw .mini{position:absolute;right:8px;top:9px}
+.list{background:var(--card);border-radius:18px;overflow:hidden;margin-bottom:12px}
+.li{display:flex;align-items:center;gap:14px;width:100%;padding:16px;border-bottom:1px solid var(--line);text-align:left;font-size:17px}
+.li:last-child{border-bottom:0}
+.li:active{background:#18181a}
+.li .ico{width:30px;height:30px;border-radius:9px;background:var(--card2);display:grid;place-items:center;flex:none}
+.li.red{color:var(--bad)}
+textarea.field{min-height:220px;resize:vertical;font-size:15px;line-height:1.45}
+.pv{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.pv:last-child{border-bottom:0}
+.pv input[type=checkbox]{width:22px;height:22px;accent-color:#fff;flex:none}
+.pv .t{flex:1;min-width:0}
+.pv input.f{width:100%;background:none;border:0;outline:none;font-size:16px;padding:2px 0}
+.pv input.f.n{font-weight:600}
+.pv input.f.s{color:var(--sub);font-size:14px}
+.cats{display:flex;flex-wrap:wrap;gap:8px}
+
+/* ---------- dialog & toast ---------- */
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:40;display:flex;align-items:flex-end;padding:0 10px calc(var(--sb) + 10px)}
+#dlg .box{width:100%;background:var(--card2);border-radius:24px;padding:24px 20px 16px;animation:up .25s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+#dlg h4{font-size:20px;font-weight:700;margin-bottom:8px}
+#dlg p{color:var(--sub);font-size:15px;line-height:1.45;margin-bottom:14px}
+#dlg .field{background:#2c2c2e}
+#dlg .btn.ghost{background:#2c2c2e}
+#toast{position:fixed;left:50%;bottom:calc(var(--sb) + 96px);transform:translate(-50%,20px);background:#fff;color:#000;padding:12px 20px;border-radius:999px;font-size:15px;font-weight:600;opacity:0;transition:.25s;z-index:60;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<!-- ============ LOCK / SETUP ============ -->
+<div id="lock">
+  <div class="logo"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+  <h1 id="lockTitle">Coffre</h1>
+  <p class="lead" id="lockLead"></p>
+  <form id="lockForm" autocomplete="off">
+    <input class="field" id="pw1" type="password" placeholder="Mot de passe maître" autocomplete="current-password">
+    <input class="field hidden" id="pw2" type="password" placeholder="Confirme le mot de passe" autocomplete="new-password">
+    <div class="err" id="lockErr"></div>
+    <button class="btn" id="lockBtn" type="submit">Déverrouiller</button>
+  </form>
+  <p class="note hidden" id="setupNote">Ce mot de passe chiffre toutes tes données. Il n'est stocké nulle part : si tu l'oublies, personne ne pourra les récupérer, pas même toi.</p>
+  <button class="link hidden" id="forgot" type="button">Mot de passe oublié ?</button>
+</div>
+
+<!-- ============ MAIN ============ -->
+<div id="app" class="hidden">
+  <div class="top">
+    <span class="brand">Coffre</span>
+    <div class="icons">
+      <button class="ib" id="bLock" aria-label="Verrouiller"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></button>
+      <button class="ib" id="bSet" aria-label="Réglages"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+    </div>
+  </div>
+  <div class="hero"><div class="num" id="count">0</div><div class="lbl" id="countLbl">comptes</div></div>
+  <label class="search">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8e8e93" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Rechercher" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+  </label>
+  <div id="preview" class="hidden">Aperçu : ne mets pas tes vrais mots de passe ici. Pour l'usage réel, installe l'app sur ton iPhone.</div>
+  <div class="chips" id="chips"></div>
+  <div id="list"></div>
+</div>
+<div id="idx" class="hidden"></div>
+<div id="bubble"></div>
+<button id="fab" class="hidden"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Ajouter un compte</button>
+
+<!-- ============ DETAIL ============ -->
+<div class="sheet" id="sDetail">
+  <div class="sh"><button data-close>Fermer</button><span></span><button class="s" id="dEdit">Modifier</button></div>
+  <div class="sb">
+    <div class="av" id="dAv" style="width:64px;height:64px;font-size:26px;margin-top:6px"></div>
+    <div class="big" id="dName"></div>
+    <div class="subt" id="dCat"></div>
+    <div class="card">
+      <div class="kv"><div class="l"><div class="k">Email / identifiant</div><div class="v" id="dEmail"></div></div>
+        <button class="mini" data-copy="email" aria-label="Copier"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 8V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v7a3 3 0 0 0 3 3h2"/></svg></button></div>
+      <div class="kv"><div class="l"><div class="k">Mot de passe</div><div class="v mono" id="dPw"></div></div>
+        <button class="mini" id="dEye" aria-label="Afficher"></button>
+        <button class="mini" data-copy="password" aria-label="Copier"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 8V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v7a3 3 0 0 0 3 3h2"/></svg></button></div>
+    </div>
+    <button class="btn danger" id="dDel" style="margin-top:20px">Supprimer ce compte</button>
+  </div>
+</div>
+
+<!-- ============ EDIT ============ -->
+<div class="sheet" id="sEdit">
+  <div class="sh"><button data-close>Annuler</button><span class="tt" id="eTitle">Nouveau compte</span><button class="s" id="eSave">Enregistrer</button></div>
+  <div class="sb">
+    <div class="lab">Nom du compte</div>
+    <input class="field" id="eName" placeholder="ex. Netflix" autocomplete="off" autocorrect="off">
+    <div class="lab">Email / identifiant</div>
+    <input class="field" id="eEmail" placeholder="nom@exemple.com" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="email">
+    <div class="lab">Mot de passe</div>
+    <div class="pw"><input class="field" id="ePw" type="password" placeholder="••••••••" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button class="mini" id="eEye" type="button" aria-label="Afficher"></button></div>
+    <div class="lab">Catégorie</div>
+    <div class="cats" id="eCats"></div>
+  </div>
+</div>
+
+<!-- ============ SETTINGS ============ -->
+<div class="sheet" id="sSet">
+  <div class="sh"><button data-close>Fermer</button><span class="tt">Réglages</span><span style="width:60px"></span></div>
+  <div class="sb">
+    <div class="lab">Ajouter</div>
+    <div class="list">
+      <button class="li" id="goImport"><span class="ico">📝</span>Importer depuis Notes</button>
+    </div>
+    <div class="lab">Sauvegarde</div>
+    <div class="list">
+      <button class="li" id="goExport"><span class="ico">⬆️</span>Exporter une sauvegarde</button>
+      <button class="li" id="goRestore"><span class="ico">⬇️</span>Restaurer une sauvegarde</button>
+    </div>
+    <div class="lab">Sécurité</div>
+    <div class="list">
+      <button class="li" id="goPw"><span class="ico">🔑</span>Changer le mot de passe maître</button>
+      <button class="li" id="goCats"><span class="ico">🏷️</span>Gérer les catégories</button>
+    </div>
+    <div class="list">
+      <button class="li red" id="goWipe"><span class="ico">🗑️</span>Tout effacer</button>
+    </div>
+    <p class="note" id="setInfo"></p>
+    <input type="file" id="fileIn" accept=".json,application/json,text/plain" class="hidden">
+  </div>
+</div>
+
+<!-- ============ IMPORT ============ -->
+<div class="sheet" id="sImp">
+  <div class="sh"><button data-close>Annuler</button><span class="tt">Importer</span><button class="s" id="iGo" disabled>Importer</button></div>
+  <div class="sb">
+    <div id="iStep1">
+      <p class="subt" style="margin:6px 0 14px;line-height:1.45">Dans Notes, sélectionne tout le texte, copie-le, puis colle-le ici. Laisse une ligne vide entre chaque compte.</p>
+      <textarea class="field" id="iText" placeholder="Netflix&#10;moi@mail.com&#10;MonMotDePasse&#10;&#10;Amazon : moi@mail.com : AutreMdp"></textarea>
+      <button class="btn" id="iParse">Analyser</button>
+    </div>
+    <div id="iStep2" class="hidden">
+      <p class="subt" style="margin:6px 0 14px;line-height:1.45" id="iInfo"></p>
+      <div class="lab">Catégorie pour ces comptes</div>
+      <div class="cats" id="iCats" style="margin-bottom:18px"></div>
+      <div class="card" id="iList"></div>
+      <button class="btn ghost" id="iBack">Recommencer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ DIALOG / TOAST ============ -->
+<div id="dlg" class="hidden"><div class="box"><h4 id="dT"></h4><p id="dM"></p><div id="dF"></div><div class="err" id="dE"></div><button class="btn" id="dOk"></button><button class="btn ghost" id="dNo">Annuler</button></div></div>
+<div id="toast"></div>
+
+<script>
+(()=>{
+'use strict';
+const LS='coffre.v1', ITER=310000;
+const DEFAULT_CATS=['Réseaux sociaux','Mail','Banque','Shopping','Streaming','Travail','Jeux','Autre'];
+const $=s=>document.querySelector(s);
+const enc=new TextEncoder(), dec=new TextDecoder();
+const S={key:null,salt:null,iter:ITER,vault:null,cat:'Tous',q:'',cur:null,edit:null,show:false};
+const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+
+/* ---------- helpers ---------- */
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const letterOf=s=>{const c=norm(s).charAt(0).toUpperCase();return /[A-Z]/.test(c)?c:'#'};
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+const store={get(){try{return localStorage.getItem(LS)}catch(e){return null}},set(v){localStorage.setItem(LS,v)},del(){try{localStorage.removeItem(LS)}catch(e){}}};
+function b64e(buf){const a=new Uint8Array(buf);let s='';for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(s)}
+function b64d(str){const s=atob(str),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a}
+const EYE='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+
+let toastT;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1600)}
+
+/* ---------- crypto ---------- */
+async function derive(pw,salt,iter){
+  const base=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function seal(obj,key,salt,iter){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(obj)));
+  return {app:'coffre',v:1,iter,salt:b64e(salt),iv:b64e(iv),data:b64e(ct)};
+}
+async function unseal(blob,pw){
+  const salt=b64d(blob.salt), key=await derive(pw,salt,blob.iter);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(blob.iv)},key,b64d(blob.data));
+  return {key,salt,iter:blob.iter,vault:JSON.parse(dec.decode(pt))};
+}
+async function save(){
+  try{const b=await seal(S.vault,S.key,S.salt,S.iter);store.set(JSON.stringify(b));return true}
+  catch(e){toast("Échec de l'enregistrement");return false}
+}
+
+/* ---------- dialog ---------- */
+function ask({title,msg='',ok='OK',danger=false,input=null}){
+  return new Promise(res=>{
+    $('#dT').textContent=title;$('#dM').textContent=msg;$('#dM').classList.toggle('hidden',!msg);$('#dE').textContent='';
+    const F=$('#dF');F.innerHTML='';let inp=null;
+    if(input){inp=document.createElement('input');inp.className='field';inp.type=input.type||'text';inp.placeholder=input.placeholder||'';inp.value=input.value||'';inp.autocomplete='off';F.appendChild(inp)}
+    const okB=$('#dOk');okB.textContent=ok;okB.className='btn'+(danger?' danger':'');okB.style.background=danger?'var(--bad)':'';okB.style.color=danger?'#fff':'';
+    $('#dlg').classList.remove('hidden');if(inp)setTimeout(()=>inp.focus(),50);
+    const done=v=>{$('#dlg').classList.add('hidden');okB.onclick=null;$('#dNo').onclick=null;res(v)};
+    okB.onclick=()=>done(inp?inp.value:true);
+    $('#dNo').onclick=()=>done(inp?null:false);
+    if(inp)inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();okB.click()}};
+  });
+}
+
+/* ---------- lock screen ---------- */
+let mode='unlock';
+function showLock(){
+  const has=!!store.get();mode=has?'unlock':'setup';
+  $('#lock').classList.remove('hidden');$('#app').classList.add('hidden');$('#fab').classList.add('hidden');$('#idx').classList.add('hidden');
+  document.querySelectorAll('.sheet.open').forEach(s=>s.classList.remove('open'));
+  $('#lockTitle').textContent=has?'Coffre':'Bienvenue';
+  $('#lockLead').textContent=has?'Saisis ton mot de passe maître.':'Choisis un mot de passe maître pour protéger tes comptes.';
+  $('#pw2').classList.toggle('hidden',has);$('#setupNote').classList.toggle('hidden',has);$('#forgot').classList.toggle('hidden',!has);
+  $('#lockBtn').textContent=has?'Déverrouiller':'Créer mon coffre';
+  $('#pw1').value='';$('#pw2').value='';$('#lockErr').textContent='';
+  $('#pw1').autocomplete=has?'current-password':'new-password';
+}
+function lockErr(m){$('#lockErr').textContent=m;const f=$('#lockForm');f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake')}
+$('#lockForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const p1=$('#pw1').value,btn=$('#lockBtn');
+  if(!window.crypto||!crypto.subtle){lockErr('Chiffrement indisponible : ouvre l\'app via une adresse https.');return}
+  if(mode==='setup'){
+    if(p1.length<6)return lockErr('6 caractères minimum.');
+    if(p1!==$('#pw2').value)return lockErr('Les deux mots de passe ne correspondent pas.');
+    btn.disabled=true;btn.textContent='Création…';
+    S.salt=crypto.getRandomValues(new Uint8Array(16));S.iter=ITER;S.key=await derive(p1,S.salt,ITER);
+    S.vault={v:1,entries:[],cats:DEFAULT_CATS.slice()};
+    btn.disabled=false;
+    try{const b=await seal(S.vault,S.key,S.salt,S.iter);store.set(JSON.stringify(b))}
+    catch(err){S.key=null;showLock();return lockErr("Impossible d'enregistrer sur cet appareil.")}
+    enter();
+  }else{
+    if(!p1)return lockErr('Saisis ton mot de passe.');
+    btn.disabled=true;btn.textContent='Ouverture…';
+    try{const r=await unseal(JSON.parse(store.get()),p1);Object.assign(S,{key:r.key,salt:r.salt,iter:r.iter,vault:r.vault});
+      if(!Array.isArray(S.vault.cats))S.vault.cats=DEFAULT_CATS.slice();enter()}
+    catch(err){lockErr('Mot de passe incorrect.')}
+    btn.disabled=false;btn.textContent='Déverrouiller';
+  }
+});
+$('#forgot').onclick=async()=>{
+  const ok=await ask({title:'Mot de passe oublié',msg:"Sans lui, tes données ne peuvent pas être déchiffrées. Tu peux seulement tout effacer et repartir de zéro (puis restaurer une sauvegarde dont tu connais le mot de passe).",ok:'Tout effacer',danger:true});
+  if(ok){store.del();showLock()}
+};
+function enter(){
+  $('#pw1').value='';$('#pw2').value='';$('#pw1').blur();
+  $('#lock').classList.add('hidden');$('#app').classList.remove('hidden');$('#fab').classList.remove('hidden');$('#idx').classList.remove('hidden');
+  S.cat='Tous';S.q='';$('#q').value='';render();bump();
+}
+function lock(){S.key=null;S.vault=null;S.cur=null;$('#list').innerHTML='';$('#dEmail').textContent='';$('#dPw').textContent='';$('#ePw').value='';$('#iText').value='';$('#iList').innerHTML='';$('#dlg').classList.add('hidden');showLock()}
+$('#bLock').onclick=lock;
+
+/* auto-lock : 5 min sans toucher, ou 1 min en arrière-plan */
+let idleT,hiddenAt=0;
+function bump(){clearTimeout(idleT);if(S.key)idleT=setTimeout(lock,5*60*1000)}
+['touchstart','keydown','mousedown'].forEach(ev=>document.addEventListener(ev,bump,{passive:true}));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(S.key&&Date.now()-hiddenAt>60*1000&&hiddenAt)lock()});
+
+/* ---------- list ---------- */
+function filtered(){
+  const q=norm(S.q);
+  return S.vault.entries.filter(e=>(S.cat==='Tous'||e.cat===S.cat)&&(!q||norm(e.name).includes(q)||norm(e.email).includes(q)))
+    .sort((a,b)=>a.name.localeCompare(b.name,'fr',{sensitivity:'base'}));
+}
+function render(){
+  if(!S.vault)return;
+  const all=S.vault.entries,list=filtered();
+  $('#count').textContent=all.length;
+  $('#countLbl').textContent=(all.length>1?'comptes':'compte')+((S.q||S.cat!=='Tous')?` · ${list.length} affiché${list.length>1?'s':''}`:'');
+  // chips
+  const counts={};all.forEach(e=>{if(e.cat)counts[e.cat]=(counts[e.cat]||0)+1});
+  const cats=S.vault.cats.filter(c=>counts[c]);
+  if(S.cat!=='Tous'&&!counts[S.cat])S.cat='Tous';
+  $('#chips').innerHTML=[`<button class="chip${S.cat==='Tous'?' on':''}" data-c="Tous">Tous</button>`].concat(cats.map(c=>`<button class="chip${S.cat===c?' on':''}" data-c="${esc(c)}">${esc(c)}<small>${counts[c]}</small></button>`)).join('');
+  $('#chips').classList.toggle('hidden',!cats.length);
+  // groups
+  const g={};list.forEach(e=>{const l=letterOf(e.name);(g[l]=g[l]||[]).push(e)});
+  const letters=Object.keys(g).sort((a,b)=>a==='#'?1:b==='#'?-1:a.localeCompare(b));
+  if(!all.length){$('#list').innerHTML='<div class="empty"><b>Ton coffre est vide</b>Ajoute un compte avec le bouton en bas, ou importe tes notes depuis les réglages (•••).</div>'}
+  else if(!list.length){$('#list').innerHTML='<div class="empty"><b>Aucun résultat</b>Essaie un autre mot ou une autre catégorie.</div>'}
+  else $('#list').innerHTML=letters.map(l=>`<div class="sec" id="sec-${l==='#'?'num':l}"><h3>${l}</h3>${g[l].map(e=>`<button class="row" data-id="${esc(e.id)}"><div class="av">${esc(letterOf(e.name)==='#'?(e.name.charAt(0)||'#'):letterOf(e.name))}</div><div class="t"><div class="n">${esc(e.name)}</div><div class="e">${esc(e.email||'—')}</div></div>${S.cat==='Tous'&&e.cat?`<span class="c">${esc(e.cat)}</span>`:''}</button>`).join('')}</div>`).join('');
+  // index
+  const AZ='ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('');
+  $('#idx').innerHTML=list.length>8?AZ.map(l=>`<span data-l="${l}" class="${g[l]?'has':''}">${l}</span>`).join(''):'';
+}
+$('#q').addEventListener('input',e=>{S.q=e.target.value;render()});
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;S.cat=b.dataset.c;render();window.scrollTo({top:0})});
+$('#list').addEventListener('click',e=>{const r=e.target.closest('.row');if(r)openDetail(r.dataset.id)});
+
+/* alphabet index : tap ou glisse */
+let bubT;
+function jump(el){
+  if(!el||!el.dataset||!el.dataset.l)return;const l=el.dataset.l;
+  const b=$('#bubble');b.textContent=l;b.classList.add('on');clearTimeout(bubT);bubT=setTimeout(()=>b.classList.remove('on'),600);
+  const AZ='ABCDEFGHIJKLMNOPQRSTUVWXYZ#';let i=AZ.indexOf(l),sec=null;
+  for(let k=i;k<AZ.length&&!sec;k++)sec=document.getElementById('sec-'+(AZ[k]==='#'?'num':AZ[k]));
+  if(sec)sec.querySelector('h3').scrollIntoView({block:'start'});
+}
+$('#idx').addEventListener('touchstart',e=>{e.preventDefault();jump(e.target)},{passive:false});
+$('#idx').addEventListener('touchmove',e=>{e.preventDefault();const t=e.touches[0];jump(document.elementFromPoint(t.clientX,t.clientY))},{passive:false});
+$('#idx').addEventListener('click',e=>jump(e.target));
+
+/* ---------- sheets ---------- */
+const openS=id=>$(id).classList.add('open');
+const closeS=id=>$(id).classList.remove('open');
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{const s=b.closest('.sheet');s.classList.remove('open');if(s.id==='sDetail'){S.show=false;setTimeout(()=>{if(!s.classList.contains('open')){$('#dPw').textContent=''}},350)}});
+
+/* clipboard */
+async function copy(t){
+  try{await navigator.clipboard.writeText(t);toast('Copié')}
+  catch(e){const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();a.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();toast(ok?'Copié':'Copie impossible')}
+}
+
+/* ---------- detail ---------- */
+function findE(id){return S.vault.entries.find(e=>e.id===id)}
+function paintPw(){const e=findE(S.cur);if(!e)return;$('#dPw').textContent=S.show?(e.password||'—'):(e.password?'•'.repeat(Math.min(e.password.length,14)):'—');$('#dEye').innerHTML=S.show?EYE_OFF:EYE}
+function openDetail(id){
+  const e=findE(id);if(!e)return;S.cur=id;S.show=false;
+  const L=letterOf(e.name);$('#dAv').textContent=L==='#'?(e.name.charAt(0)||'#'):L;
+  $('#dName').textContent=e.name;$('#dCat').textContent=e.cat||'Sans catégorie';$('#dEmail').textContent=e.email||'—';
+  paintPw();openS('#sDetail');
+}
+$('#dEye').onclick=()=>{S.show=!S.show;paintPw()};
+document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{const e=findE(S.cur);if(!e)return;const v=e[b.dataset.copy];if(v)copy(v);else toast('Champ vide')});
+$('#dEdit').onclick=()=>openEdit(S.cur);
+$('#dDel').onclick=async()=>{
+  const e=findE(S.cur);if(!e)return;
+  if(!await ask({title:`Supprimer ${e.name} ?`,msg:'Cette action est définitive.',ok:'Supprimer',danger:true}))return;
+  S.vault.entries=S.vault.entries.filter(x=>x.id!==e.id);await save();closeS('#sDetail');render();toast('Supprimé');
+};
+
+/* ---------- edit ---------- */
+let eCat='';
+function paintCats(box,sel,onPick){
+  box.innerHTML=S.vault.cats.map(c=>`<button type="button" class="chip${c===sel?' on':''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')+'<button type="button" class="chip" data-new="1">＋ Nouvelle</button>';
+  box.onclick=async ev=>{const b=ev.target.closest('.chip');if(!b)return;
+    if(b.dataset.new){const n=await ask({title:'Nouvelle catégorie',ok:'Ajouter',input:{placeholder:'ex. Santé'}});const v=(n||'').trim();if(!v)return;
+      if(!S.vault.cats.includes(v)){S.vault.cats.push(v);await save()}onPick(v);paintCats(box,v,onPick);return}
+    const c=b.dataset.c;const v=(c===sel)?'':c;onPick(v);paintCats(box,v,onPick)};
+}
+function openEdit(id){
+  const e=id?findE(id):null;S.edit=id||null;
+  $('#eTitle').textContent=e?'Modifier':'Nouveau compte';
+  $('#eName').value=e?e.name:'';$('#eEmail').value=e?e.email:'';$('#ePw').value=e?e.password:'';$('#ePw').type='password';$('#eEye').innerHTML=EYE;
+  eCat=e?(e.cat||''):(S.cat!=='Tous'?S.cat:'');
+  paintCats($('#eCats'),eCat,v=>eCat=v);
+  openS('#sEdit');if(!e)setTimeout(()=>$('#eName').focus(),350);
+}
+$('#fab').onclick=()=>openEdit(null);
+$('#eEye').onclick=()=>{const i=$('#ePw');const sh=i.type==='password';i.type=sh?'text':'password';$('#eEye').innerHTML=sh?EYE_OFF:EYE};
+$('#eSave').onclick=async()=>{
+  const name=$('#eName').value.trim();if(!name){toast('Donne un nom au compte');$('#eName').focus();return}
+  const data={name,email:$('#eEmail').value.trim(),password:$('#ePw').value,cat:eCat,updated:Date.now()};
+  if(S.edit){Object.assign(findE(S.edit),data)}else{const n={id:uid(),...data};S.vault.entries.push(n);S.cur=n.id}
+  await save();$('#ePw').value='';closeS('#sEdit');render();
+  if(S.edit)openDetail(S.edit);toast('Enregistré');
+};
+
+/* ---------- settings ---------- */
+$('#bSet').onclick=()=>{$('#setInfo').textContent=`${S.vault.entries.length} comptes · chiffrés en AES-256 et stockés uniquement sur cet appareil. Verrouillage automatique après 5 min d'inactivité ou 1 min en arrière-plan.`;openS('#sSet')};
+
+/* export */
+$('#goExport').onclick=async()=>{
+  const ok=await ask({title:'Exporter une sauvegarde',msg:"Le fichier est chiffré avec ton mot de passe maître actuel. Range-le dans Fichiers (iCloud Drive) : il te permettra de tout récupérer si tu changes d'iPhone ou si l'app est effacée.",ok:'Exporter'});
+  if(!ok)return;
+  const blob=await seal(S.vault,S.key,S.salt,S.iter);const txt=JSON.stringify(blob);
+  const d=new Date(),name=`coffre-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;
+  try{const f=new File([txt],name,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  try{const u=URL.createObjectURL(new Blob([txt],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);if(!inFrame)return}catch(e){}
+  await copy(txt);toast('Sauvegarde copiée');
+};
+/* restore */
+$('#goRestore').onclick=()=>{$('#fileIn').value='';$('#fileIn').click()};
+$('#fileIn').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;let blob;
+  try{blob=JSON.parse(await f.text());if(blob.app!=='coffre')throw 0}catch(_){toast('Fichier non reconnu');return}
+  const pw=await ask({title:'Restaurer',msg:'Mot de passe maître utilisé au moment de cette sauvegarde :',ok:'Restaurer',input:{type:'password',placeholder:'Mot de passe'}});
+  if(pw==null)return;
+  let r;try{r=await unseal(blob,pw)}catch(_){toast('Mot de passe incorrect');return}
+  const byId=new Map(S.vault.entries.map(x=>[x.id,x]));let add=0,upd=0;
+  (r.vault.entries||[]).forEach(x=>{const cur=byId.get(x.id);if(!cur){S.vault.entries.push(x);add++}else if((x.updated||0)>(cur.updated||0)){Object.assign(cur,x);upd++}});
+  (r.vault.cats||[]).forEach(c=>{if(!S.vault.cats.includes(c))S.vault.cats.push(c)});
+  await save();render();closeS('#sSet');toast(`${add} ajoutés · ${upd} mis à jour`);
+};
+/* change master */
+$('#goPw').onclick=async()=>{
+  const cur=await ask({title:'Mot de passe actuel',ok:'Continuer',input:{type:'password',placeholder:'Mot de passe actuel'}});if(cur==null)return;
+  try{await unseal(JSON.parse(store.get()),cur)}catch(_){toast('Mot de passe incorrect');return}
+  const n1=await ask({title:'Nouveau mot de passe',msg:'6 caractères minimum.',ok:'Continuer',input:{type:'password',placeholder:'Nouveau mot de passe'}});if(n1==null)return;
+  if(n1.length<6){toast('6 caractères minimum');return}
+  const n2=await ask({title:'Confirme',ok:'Changer',input:{type:'password',placeholder:'Confirme le nouveau'}});if(n2==null)return;
+  if(n1!==n2){toast('Ne correspond pas');return}
+  S.salt=crypto.getRandomValues(new Uint8Array(16));S.iter=ITER;S.key=await derive(n1,S.salt,ITER);
+  if(await save())toast('Mot de passe changé');
+};
+/* categories */
+$('#goCats').onclick=async()=>{
+  const name=await ask({title:'Supprimer une catégorie',msg:'Catégories : '+S.vault.cats.join(', ')+'.\nÉcris le nom exact de celle à supprimer (les comptes concernés passeront « sans catégorie »).',ok:'Supprimer',danger:true,input:{placeholder:'Nom de la catégorie'}});
+  const v=(name||'').trim();if(!v)return;
+  if(!S.vault.cats.includes(v)){toast('Catégorie introuvable');return}
+  S.vault.cats=S.vault.cats.filter(c=>c!==v);S.vault.entries.forEach(e=>{if(e.cat===v)e.cat=''});await save();render();toast('Catégorie supprimée');
+};
+/* wipe */
+$('#goWipe').onclick=async()=>{
+  if(!await ask({title:'Tout effacer ?',msg:'Tous tes comptes seront supprimés de cet appareil. Exporte une sauvegarde avant si besoin.',ok:'Tout effacer',danger:true}))return;
+  const c=await ask({title:'Vraiment ?',msg:'Écris EFFACER pour confirmer.',ok:'Effacer',danger:true,input:{placeholder:'EFFACER'}});
+  if((c||'').trim().toUpperCase()!=='EFFACER')return;
+  store.del();lock();
+};
+
+/* ---------- import from Notes ---------- */
+const EMAIL=/[^\s:;,|<>()]+@[^\s:;,|<>()]+\.[a-z]{2,}/i;
+const LBL_ID=/^\s*(e-?mail|mail|adresse|login|identifiant|id|user(name)?|utilisateur|compte|pseudo)\s*[:=\-–]\s*/i;
+const LBL_PW=/^\s*(mdp|mot de passe|password|pass|pwd|code)\s*[:=\-–]\s*/i;
+const LBL_NAME=/^\s*(site|service|nom|app)\s*[:=\-–]\s*/i;
+const SEP=/\s*(?:\t|\s\|\s|\s;\s|\s:\s|\s[-–—]\s|\s\/\s)\s*/;
+function parseLine(l){
+  const m=l.match(EMAIL);
+  if(m){const before=l.slice(0,m.index).replace(/[\s:;|,\-–—\/=]+$/,'').replace(LBL_NAME,'').trim();
+    const after=l.slice(m.index+m[0].length).replace(/^[\s:;|,\-–—\/=]+/,'').replace(LBL_PW,'').trim();
+    return {name:before,email:m[0],password:after}}
+  const p=l.split(SEP).map(s=>s.trim()).filter(Boolean);
+  if(p.length>=3)return {name:p[0],email:p[1],password:p.slice(2).join(' ')};
+  if(p.length===2)return {name:p[0],email:'',password:p[1]};
+  return null;
+}
+function parseBlock(lines){
+  if(lines.length===1)return parseLine(lines[0]);
+  const r={name:'',email:'',password:''};const rest=[];
+  for(const raw of lines){const l=raw.trim();
+    if(LBL_PW.test(l)){r.password=l.replace(LBL_PW,'').trim();continue}
+    if(LBL_ID.test(l)){r.email=l.replace(LBL_ID,'').trim();continue}
+    if(LBL_NAME.test(l)){r.name=l.replace(LBL_NAME,'').trim();continue}
+    if(!r.email&&EMAIL.test(l)&&l.match(EMAIL)[0].length>=l.length-1){r.email=l;continue}
+    rest.push(l)}
+  if(!r.name&&rest.length)r.name=rest.shift();
+  if(!r.email&&rest.length>1)r.email=rest.shift();
+  if(!r.password&&rest.length)r.password=rest.shift();
+  return r.name||r.email?r:null;
+}
+const NUM=/^\s*\d{1,3}\s*[-.)–:]\s*/;
+function parseLabeled(lines){
+  const out=[];let cur=null;const nu=()=>{cur={name:'',email:'',password:''};out.push(cur)};
+  for(const l of lines){
+    if(LBL_PW.test(l)){if(!cur||cur.password)nu();cur.password=l.replace(LBL_PW,'').trim();continue}
+    if(LBL_ID.test(l)){if(!cur||cur.email)nu();cur.email=l.replace(LBL_ID,'').trim();continue}
+    const r=parseLine(l);
+    if(r&&r.name&&r.password){out.push(r);cur=null;continue}
+    if(EMAIL.test(l)&&l.match(EMAIL)[0].length>=l.length-1){if(!cur||cur.email)nu();cur.email=l;continue}
+    if(cur&&!cur.name&&!cur.email&&!cur.password){cur.name=l.replace(LBL_NAME,'');continue}
+    nu();cur.name=l.replace(LBL_NAME,'').replace(NUM,'').trim();
+  }
+  return out.filter(r=>r.name||r.email||r.password);
+}
+function parseNotes(text){
+  const all=text.replace(/\r/g,'').split('\n').map(s=>s.trim()).filter(Boolean);
+  if(all.filter(l=>LBL_PW.test(l)).length>=1){
+    return parseLabeled(all).map(r=>({name:(r.name||'').replace(NUM,'').trim()||(r.email&&r.email.includes('@')?r.email.split('@')[1].split('.')[0]:'Sans nom'),email:r.email||'',password:r.password||''}));
+  }
+  const blocks=text.replace(/\r/g,'').split(/\n\s*\n/).map(b=>b.split('\n').map(s=>s.trim()).filter(Boolean)).filter(b=>b.length);
+  const out=[];
+  for(const b of blocks){
+    // bloc d'une ligne par compte ("Nom : mail : mdp" sur chaque ligne)
+    const oneLine=l=>{if(LBL_PW.test(l)||LBL_ID.test(l))return false;const r=parseLine(l);return !!(r&&r.name&&r.password&&(r.email||l.split(SEP).length>=2))};
+    if(b.length>1&&b.every(oneLine)){b.forEach(l=>out.push(parseLine(l)));continue}
+    const r=parseBlock(b);if(r)out.push(r);
+  }
+  return out.map(r=>({name:r.name||(r.email?r.email.split('@')[1].split('.')[0]:'Sans nom'),email:r.email||'',password:r.password||''}));
+}
+let parsed=[],iCat='';
+$('#goImport').onclick=()=>{closeS('#sSet');$('#iStep1').classList.remove('hidden');$('#iStep2').classList.add('hidden');$('#iGo').disabled=true;openS('#sImp')};
+$('#iParse').onclick=()=>{
+  parsed=parseNotes($('#iText').value);
+  if(!parsed.length){toast('Rien de reconnu');return}
+  const exist=new Set(S.vault.entries.map(e=>norm(e.name)+'|'+norm(e.email)));
+  $('#iInfo').textContent=`${parsed.length} compte${parsed.length>1?'s':''} trouvé${parsed.length>1?'s':''}. Vérifie et corrige si besoin (touche un champ pour le modifier), décoche ceux à ignorer.`;
+  $('#iList').innerHTML=parsed.map((r,i)=>{const dup=exist.has(norm(r.name)+'|'+norm(r.email));return `<div class="pv"><input type="checkbox" data-i="${i}" ${dup?'':'checked'}><div class="t"><input class="f n" data-i="${i}" data-k="name" value="${esc(r.name)}" placeholder="Nom"><input class="f s" data-i="${i}" data-k="email" value="${esc(r.email)}" placeholder="Email" autocapitalize="off" autocorrect="off" spellcheck="false"><input class="f s" data-i="${i}" data-k="password" value="${esc(r.password)}" placeholder="Mot de passe" autocapitalize="off" autocorrect="off" spellcheck="false">${dup?'<div class="e" style="color:var(--sub);font-size:12px">Déjà présent</div>':''}</div></div>`}).join('');
+  iCat='';paintCats($('#iCats'),iCat,v=>iCat=v);
+  $('#iStep1').classList.add('hidden');$('#iStep2').classList.remove('hidden');$('#iGo').disabled=false;$('#iText').value='';
+};
+$('#iList').addEventListener('input',e=>{const t=e.target;if(t.dataset.k)parsed[+t.dataset.i][t.dataset.k]=t.value});
+$('#iBack').onclick=()=>{parsed=[];$('#iList').innerHTML='';$('#iStep2').classList.add('hidden');$('#iStep1').classList.remove('hidden');$('#iGo').disabled=true};
+$('#iGo').onclick=async()=>{
+  const sel=[...document.querySelectorAll('#iList input[type=checkbox]')].filter(c=>c.checked).map(c=>parsed[+c.dataset.i]);
+  if(!sel.length){toast('Aucun compte coché');return}
+  const now=Date.now();sel.forEach(r=>S.vault.entries.push({id:uid(),name:r.name.trim()||'Sans nom',email:r.email.trim(),password:r.password,cat:iCat,updated:now}));
+  await save();parsed=[];$('#iList').innerHTML='';closeS('#sImp');render();toast(`${sel.length} compte${sel.length>1?'s':''} importé${sel.length>1?'s':''}`);
+};
+
+/* ---------- boot ---------- */
+if(inFrame)$('#preview').classList.remove('hidden');
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if(!inFrame&&'serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+showLock();
+})();
+</script>
+</body>
+</html>
