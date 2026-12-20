@@ -235,10 +235,12 @@ textarea.field{min-height:220px;resize:vertical;font-size:15px;line-height:1.45}
       <p class="subt" style="margin:6px 0 14px;line-height:1.45">Dans Notes, sélectionne tout le texte, copie-le, puis colle-le ici. Laisse une ligne vide entre chaque compte.</p>
       <textarea class="field" id="iText" placeholder="Netflix&#10;moi@mail.com&#10;MonMotDePasse&#10;&#10;Amazon : moi@mail.com : AutreMdp"></textarea>
       <button class="btn" id="iParse">Analyser</button>
+      <button class="btn ghost" id="iFileBtn" type="button">Choisir un fichier .txt</button>
+      <input type="file" id="iFile" accept=".txt,text/plain" class="hidden">
     </div>
     <div id="iStep2" class="hidden">
       <p class="subt" style="margin:6px 0 14px;line-height:1.45" id="iInfo"></p>
-      <div class="lab">Catégorie pour ces comptes</div>
+      <div class="lab" id="iCatLab">Catégorie pour ces comptes</div>
       <div class="cats" id="iCats" style="margin-bottom:18px"></div>
       <div class="card" id="iList"></div>
       <button class="btn ghost" id="iBack">Recommencer</button>
@@ -604,60 +606,72 @@ function parseBlock(lines){
   return r.name||r.email?r:null;
 }
 const NUM=/^\s*\d{1,3}\s*[-.)–:]\s*/;
+const LBL_ACC=/^\s*acc[eè]s\s*[:=]\s*/i;
+const LBL_CAT=/^\s*cat[eé]gorie\s*[:=]\s*/i;
 function parseLabeled(lines){
-  const out=[];let cur=null;const nu=()=>{const nm=cur&&cur.name&&(cur.email||cur.password)?cur.name:'';cur={name:nm,email:'',password:''};out.push(cur)};
+  const out=[];let cur=null;
+  const nu=()=>{const keep=cur&&cur.name&&(cur.email||cur.password||cur.label);cur={name:keep?cur.name:'',cat:keep?cur.cat:'',label:'',email:'',password:''};out.push(cur)};
   for(const l of lines){
+    if(LBL_CAT.test(l)){if(!cur)nu();cur.cat=l.replace(LBL_CAT,'').trim();continue}
+    if(LBL_ACC.test(l)){if(!cur||cur.email||cur.password||cur.label)nu();cur.label=l.replace(LBL_ACC,'').trim();continue}
     if(LBL_PW.test(l)){if(!cur||cur.password)nu();cur.password=l.replace(LBL_PW,'').trim();continue}
     if(LBL_ID.test(l)){if(!cur||cur.email)nu();cur.email=l.replace(LBL_ID,'').trim();continue}
     const r=parseLine(l);
     if(r&&r.name&&r.password){out.push(r);cur=null;continue}
     if(EMAIL.test(l)&&l.match(EMAIL)[0].length>=l.length-1){if(!cur||cur.email)nu();cur.email=l;continue}
-    if(cur&&!cur.name&&!cur.email&&!cur.password){cur.name=l.replace(LBL_NAME,'');continue}
-    nu();cur.name=l.replace(LBL_NAME,'').replace(NUM,'').trim();
+    if(cur&&!cur.name&&!cur.email&&!cur.password&&!cur.label){cur.name=l.replace(LBL_NAME,'');continue}
+    cur={name:l.replace(LBL_NAME,'').replace(NUM,'').trim(),cat:'',label:'',email:'',password:''};out.push(cur);
   }
-  return out.filter(r=>r.name||r.email||r.password);
+  return out.filter(r=>r.email||r.password||r.label);
 }
 function parseNotes(text){
   const all=text.replace(/\r/g,'').split('\n').map(s=>s.trim()).filter(Boolean);
   if(all.filter(l=>LBL_PW.test(l)).length>=1){
-    return parseLabeled(all).map(r=>({name:(r.name||'').replace(NUM,'').trim()||(r.email&&r.email.includes('@')?r.email.split('@')[1].split('.')[0]:'Sans nom'),email:r.email||'',password:r.password||''}));
+    return parseLabeled(all).map(r=>({name:(r.name||'').replace(NUM,'').trim()||(r.email&&r.email.includes('@')?r.email.split('@')[1].split('.')[0]:'Sans nom'),cat:r.cat||'',label:r.label||'',email:r.email||'',password:r.password||''}));
   }
   const blocks=text.replace(/\r/g,'').split(/\n\s*\n/).map(b=>b.split('\n').map(s=>s.trim()).filter(Boolean)).filter(b=>b.length);
   const out=[];
   for(const b of blocks){
-    // bloc d'une ligne par compte ("Nom : mail : mdp" sur chaque ligne)
     const oneLine=l=>{if(LBL_PW.test(l)||LBL_ID.test(l))return false;const r=parseLine(l);return !!(r&&r.name&&r.password&&(r.email||l.split(SEP).length>=2))};
     if(b.length>1&&b.every(oneLine)){b.forEach(l=>out.push(parseLine(l)));continue}
     const r=parseBlock(b);if(r)out.push(r);
   }
-  return out.map(r=>({name:r.name||(r.email?r.email.split('@')[1].split('.')[0]:'Sans nom'),email:r.email||'',password:r.password||''}));
+  return out.map(r=>({name:r.name||(r.email?r.email.split('@')[1].split('.')[0]:'Sans nom'),cat:'',label:'',email:r.email||'',password:r.password||''}));
 }
 let parsed=[],iCat='';
 $('#goImport').onclick=()=>{closeS('#sSet');$('#iStep1').classList.remove('hidden');$('#iStep2').classList.add('hidden');$('#iGo').disabled=true;openS('#sImp')};
+$('#iFileBtn').onclick=()=>{$('#iFile').value='';$('#iFile').click()};
+$('#iFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{$('#iText').value=await f.text();$('#iParse').click()}catch(_){toast('Lecture impossible')}};
+const accKey=(name,a)=>norm(name)+'|'+norm(a.label)+'|'+norm(a.email)+'|'+a.password;
 $('#iParse').onclick=()=>{
   parsed=parseNotes($('#iText').value);
   if(!parsed.length){toast('Rien de reconnu');return}
-  const exist=new Set();S.vault.entries.forEach(e=>e.acc.forEach(a=>exist.add(norm(e.name)+'|'+norm(a.email))));
-  $('#iInfo').textContent=`${parsed.length} compte${parsed.length>1?'s':''} trouvé${parsed.length>1?'s':''}. Vérifie et corrige si besoin (touche un champ pour le modifier), décoche ceux à ignorer.`;
-  $('#iList').innerHTML=parsed.map((r,i)=>{const dup=exist.has(norm(r.name)+'|'+norm(r.email));return `<div class="pv"><input type="checkbox" data-i="${i}" ${dup?'':'checked'}><div class="t"><input class="f n" data-i="${i}" data-k="name" value="${esc(r.name)}" placeholder="Nom"><input class="f s" data-i="${i}" data-k="email" value="${esc(r.email)}" placeholder="Email" autocapitalize="off" autocorrect="off" spellcheck="false"><input class="f s" data-i="${i}" data-k="password" value="${esc(r.password)}" placeholder="Mot de passe" autocapitalize="off" autocorrect="off" spellcheck="false">${dup?'<div class="e" style="color:var(--sub);font-size:12px">Déjà présent</div>':''}</div></div>`}).join('');
+  const exist=new Set();S.vault.entries.forEach(e=>e.acc.forEach(a=>exist.add(accKey(e.name,a))));
+  const nNames=new Set(parsed.map(r=>norm(r.name))).size;
+  $('#iInfo').textContent=`${nNames} compte${nNames>1?'s':''} et ${parsed.length} accès trouvés. Vérifie et corrige si besoin (touche un champ pour le modifier), décoche ceux à ignorer.`;
+  const NA='autocapitalize="off" autocorrect="off" spellcheck="false"';
+  $('#iList').innerHTML=parsed.map((r,i)=>{const dup=exist.has(accKey(r.name,r));return `<div class="pv"><input type="checkbox" data-i="${i}" ${dup?'':'checked'}><div class="t"><input class="f n" data-i="${i}" data-k="name" value="${esc(r.name)}" placeholder="Nom">${r.cat?`<div class="e" style="color:var(--sub);font-size:12px">${esc(r.cat)}</div>`:''}<input class="f s" data-i="${i}" data-k="label" value="${esc(r.label)}" placeholder="Nom de l'accès (optionnel)"><input class="f s" data-i="${i}" data-k="email" value="${esc(r.email)}" placeholder="Email / identifiant" ${NA}><input class="f s" data-i="${i}" data-k="password" value="${esc(r.password)}" placeholder="Mot de passe" ${NA}>${dup?'<div class="e" style="color:var(--sub);font-size:12px">Déjà présent</div>':''}</div></div>`}).join('');
   iCat='';paintCats($('#iCats'),iCat,v=>iCat=v);
+  $('#iCatLab').textContent=parsed.some(r=>r.cat)?'Catégorie pour les comptes qui n\'en ont pas':'Catégorie pour ces comptes';
   $('#iStep1').classList.add('hidden');$('#iStep2').classList.remove('hidden');$('#iGo').disabled=false;$('#iText').value='';
 };
 $('#iList').addEventListener('input',e=>{const t=e.target;if(t.dataset.k)parsed[+t.dataset.i][t.dataset.k]=t.value});
 $('#iBack').onclick=()=>{parsed=[];$('#iList').innerHTML='';$('#iStep2').classList.add('hidden');$('#iStep1').classList.remove('hidden');$('#iGo').disabled=true};
 $('#iGo').onclick=async()=>{
   const sel=[...document.querySelectorAll('#iList input[type=checkbox]')].filter(c=>c.checked).map(c=>parsed[+c.dataset.i]);
-  if(!sel.length){toast('Aucun compte coché');return}
-  const now=Date.now();let nNew=0,nAdd=0;
+  if(!sel.length){toast('Aucun accès coché');return}
+  const now=Date.now(),created=new Set(),grown=new Set();let nAcc=0;
   sel.forEach(r=>{
-    const name=r.name.trim()||'Sans nom',a={label:'',email:r.email.trim(),password:r.password};
+    const name=r.name.trim()||'Sans nom',cat=(r.cat||'').trim()||iCat,a={label:(r.label||'').trim(),email:r.email.trim(),password:r.password};
+    if(cat&&!S.vault.cats.includes(cat))S.vault.cats.push(cat);
     let e=S.vault.entries.find(x=>norm(x.name)===norm(name));
-    if(!e){e={id:uid(),name,acc:[],cat:iCat,updated:now};S.vault.entries.push(e);nNew++}
-    else{nAdd++;if(!e.cat&&iCat)e.cat=iCat;e.updated=now}
+    if(!e){e={id:uid(),name,acc:[],cat,updated:now};S.vault.entries.push(e);created.add(e.id)}
+    else{if(!created.has(e.id))grown.add(e.id);if(!e.cat&&cat)e.cat=cat;e.updated=now}
     if(e.acc.length===1&&!e.acc[0].email&&!e.acc[0].password&&!e.acc[0].label)e.acc=[];
-    if(!e.acc.some(x=>norm(x.email)===norm(a.email)&&x.password===a.password))e.acc.push(a);
+    if(!e.acc.some(x=>accKey(name,x)===accKey(name,a))){e.acc.push(a);nAcc++}
   });
-  await save();parsed=[];$('#iList').innerHTML='';closeS('#sImp');render();toast(nAdd?`${nNew} nouveaux · ${nAdd} accès ajoutés`:`${nNew} compte${nNew>1?'s':''} importé${nNew>1?'s':''}`);
+  await save();parsed=[];$('#iList').innerHTML='';closeS('#sImp');render();
+  toast(grown.size?`${created.size} nouveaux · ${grown.size} complétés`:`${created.size} compte${created.size>1?'s':''} importé${created.size>1?'s':''}`);
 };
 
 /* ---------- boot ---------- */
