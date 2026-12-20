@@ -117,6 +117,12 @@ textarea.field{min-height:220px;resize:vertical;font-size:15px;line-height:1.45}
 .pv input.f.n{font-weight:600}
 .pv input.f.s{color:var(--sub);font-size:14px}
 .cats{display:flex;flex-wrap:wrap;gap:8px}
+.acch{display:flex;justify-content:space-between;align-items:center;margin:22px 4px 8px}
+.acch span{font-size:13px;font-weight:600;color:var(--sub);letter-spacing:.3px;text-transform:uppercase}
+.acch button{font-size:14px;color:var(--bad)}
+.accbox{background:var(--card);border-radius:18px;padding:12px 12px 0;margin-bottom:4px}
+.accbox .field{background:var(--card2);margin-bottom:12px}
+.cardh{font-size:13px;font-weight:600;color:var(--sub);letter-spacing:.3px;text-transform:uppercase;margin:18px 4px 8px}
 
 /* ---------- dialog & toast ---------- */
 #dlg{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:40;display:flex;align-items:flex-end;padding:0 10px calc(var(--sb) + 10px)}
@@ -176,14 +182,9 @@ textarea.field{min-height:220px;resize:vertical;font-size:15px;line-height:1.45}
     <div class="av" id="dAv" style="width:64px;height:64px;font-size:26px;margin-top:6px"></div>
     <div class="big" id="dName"></div>
     <div class="subt" id="dCat"></div>
-    <div class="card">
-      <div class="kv"><div class="l"><div class="k">Email / identifiant</div><div class="v" id="dEmail"></div></div>
-        <button class="mini" data-copy="email" aria-label="Copier"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 8V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v7a3 3 0 0 0 3 3h2"/></svg></button></div>
-      <div class="kv"><div class="l"><div class="k">Mot de passe</div><div class="v mono" id="dPw"></div></div>
-        <button class="mini" id="dEye" aria-label="Afficher"></button>
-        <button class="mini" data-copy="password" aria-label="Copier"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 8V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v7a3 3 0 0 0 3 3h2"/></svg></button></div>
-    </div>
-    <button class="btn danger" id="dDel" style="margin-top:20px">Supprimer ce compte</button>
+    <div id="dAcc"></div>
+    <button class="btn ghost" id="dAdd" style="margin-top:8px">＋ Ajouter un accès</button>
+    <button class="btn danger" id="dDel" style="margin-top:10px">Supprimer ce compte</button>
   </div>
 </div>
 
@@ -193,10 +194,8 @@ textarea.field{min-height:220px;resize:vertical;font-size:15px;line-height:1.45}
   <div class="sb">
     <div class="lab">Nom du compte</div>
     <input class="field" id="eName" placeholder="ex. Netflix" autocomplete="off" autocorrect="off">
-    <div class="lab">Email / identifiant</div>
-    <input class="field" id="eEmail" placeholder="nom@exemple.com" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="email">
-    <div class="lab">Mot de passe</div>
-    <div class="pw"><input class="field" id="ePw" type="password" placeholder="••••••••" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button class="mini" id="eEye" type="button" aria-label="Afficher"></button></div>
+    <div id="eAcc"></div>
+    <button class="btn ghost" id="eAddAcc" type="button" style="margin-top:4px">＋ Ajouter un autre accès</button>
     <div class="lab">Catégorie</div>
     <div class="cats" id="eCats"></div>
   </div>
@@ -258,7 +257,7 @@ const LS='coffre.v1', ITER=310000;
 const DEFAULT_CATS=['Réseaux sociaux','Mail','Banque','Shopping','Streaming','Travail','Jeux','Autre'];
 const $=s=>document.querySelector(s);
 const enc=new TextEncoder(), dec=new TextDecoder();
-const S={key:null,salt:null,iter:ITER,vault:null,cat:'Tous',q:'',cur:null,edit:null,show:false};
+const S={key:null,salt:null,iter:ITER,vault:null,cat:'Tous',q:'',cur:null,edit:null,shown:new Set()};
 const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 
 /* ---------- helpers ---------- */
@@ -289,6 +288,17 @@ async function unseal(blob,pw){
   const salt=b64d(blob.salt), key=await derive(pw,salt,blob.iter);
   const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(blob.iv)},key,b64d(blob.data));
   return {key,salt,iter:blob.iter,vault:JSON.parse(dec.decode(pt))};
+}
+/* v2 : plusieurs accès par compte (e.acc = [{label,email,password}]) */
+function migrate(v){
+  if(!v||typeof v!=='object')v={};
+  if(!Array.isArray(v.entries))v.entries=[];
+  if(!Array.isArray(v.cats))v.cats=DEFAULT_CATS.slice();
+  v.entries.forEach(e=>{
+    if(!Array.isArray(e.acc)||!e.acc.length){e.acc=[{label:'',email:e.email||'',password:e.password||''}]}
+    delete e.email;delete e.password;
+  });
+  v.v=2;return v;
 }
 async function save(){
   try{const b=await seal(S.vault,S.key,S.salt,S.iter);store.set(JSON.stringify(b));return true}
@@ -333,7 +343,7 @@ $('#lockForm').addEventListener('submit',async e=>{
     if(p1!==$('#pw2').value)return lockErr('Les deux mots de passe ne correspondent pas.');
     btn.disabled=true;btn.textContent='Création…';
     S.salt=crypto.getRandomValues(new Uint8Array(16));S.iter=ITER;S.key=await derive(p1,S.salt,ITER);
-    S.vault={v:1,entries:[],cats:DEFAULT_CATS.slice()};
+    S.vault={v:2,entries:[],cats:DEFAULT_CATS.slice()};
     btn.disabled=false;
     try{const b=await seal(S.vault,S.key,S.salt,S.iter);store.set(JSON.stringify(b))}
     catch(err){S.key=null;showLock();return lockErr("Impossible d'enregistrer sur cet appareil.")}
@@ -342,7 +352,7 @@ $('#lockForm').addEventListener('submit',async e=>{
     if(!p1)return lockErr('Saisis ton mot de passe.');
     btn.disabled=true;btn.textContent='Ouverture…';
     try{const r=await unseal(JSON.parse(store.get()),p1);Object.assign(S,{key:r.key,salt:r.salt,iter:r.iter,vault:r.vault});
-      if(!Array.isArray(S.vault.cats))S.vault.cats=DEFAULT_CATS.slice();enter()}
+      const old=S.vault.v!==2;migrate(S.vault);if(old)await save();enter()}
     catch(err){lockErr('Mot de passe incorrect.')}
     btn.disabled=false;btn.textContent='Déverrouiller';
   }
@@ -356,7 +366,7 @@ function enter(){
   $('#lock').classList.add('hidden');$('#app').classList.remove('hidden');$('#fab').classList.remove('hidden');$('#idx').classList.remove('hidden');
   S.cat='Tous';S.q='';$('#q').value='';render();bump();
 }
-function lock(){S.key=null;S.vault=null;S.cur=null;$('#list').innerHTML='';$('#dEmail').textContent='';$('#dPw').textContent='';$('#ePw').value='';$('#iText').value='';$('#iList').innerHTML='';$('#dlg').classList.add('hidden');showLock()}
+function lock(){S.key=null;S.vault=null;S.cur=null;$('#list').innerHTML='';$('#dAcc').innerHTML='';$('#eAcc').innerHTML='';$('#iText').value='';$('#iList').innerHTML='';$('#dlg').classList.add('hidden');showLock()}
 $('#bLock').onclick=lock;
 
 /* auto-lock : 5 min sans toucher, ou 1 min en arrière-plan */
@@ -368,7 +378,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Da
 /* ---------- list ---------- */
 function filtered(){
   const q=norm(S.q);
-  return S.vault.entries.filter(e=>(S.cat==='Tous'||e.cat===S.cat)&&(!q||norm(e.name).includes(q)||norm(e.email).includes(q)))
+  return S.vault.entries.filter(e=>(S.cat==='Tous'||e.cat===S.cat)&&(!q||norm(e.name).includes(q)||e.acc.some(a=>norm(a.email).includes(q)||norm(a.label).includes(q))))
     .sort((a,b)=>a.name.localeCompare(b.name,'fr',{sensitivity:'base'}));
 }
 function render(){
@@ -387,7 +397,7 @@ function render(){
   const letters=Object.keys(g).sort((a,b)=>a==='#'?1:b==='#'?-1:a.localeCompare(b));
   if(!all.length){$('#list').innerHTML='<div class="empty"><b>Ton coffre est vide</b>Ajoute un compte avec le bouton en bas, ou importe tes notes depuis les réglages (•••).</div>'}
   else if(!list.length){$('#list').innerHTML='<div class="empty"><b>Aucun résultat</b>Essaie un autre mot ou une autre catégorie.</div>'}
-  else $('#list').innerHTML=letters.map(l=>`<div class="sec" id="sec-${l==='#'?'num':l}"><h3>${l}</h3>${g[l].map(e=>`<button class="row" data-id="${esc(e.id)}"><div class="av">${esc(letterOf(e.name)==='#'?(e.name.charAt(0)||'#'):letterOf(e.name))}</div><div class="t"><div class="n">${esc(e.name)}</div><div class="e">${esc(e.email||'—')}</div></div>${S.cat==='Tous'&&e.cat?`<span class="c">${esc(e.cat)}</span>`:''}</button>`).join('')}</div>`).join('');
+  else $('#list').innerHTML=letters.map(l=>`<div class="sec" id="sec-${l==='#'?'num':l}"><h3>${l}</h3>${g[l].map(e=>`<button class="row" data-id="${esc(e.id)}"><div class="av">${esc(letterOf(e.name)==='#'?(e.name.charAt(0)||'#'):letterOf(e.name))}</div><div class="t"><div class="n">${esc(e.name)}</div><div class="e">${e.acc.length>1?`${e.acc.length} accès · `:''}${esc(e.acc[0].email||e.acc[0].label||'—')}</div></div>${S.cat==='Tous'&&e.cat?`<span class="c">${esc(e.cat)}</span>`:''}</button>`).join('')}</div>`).join('');
   // index
   const AZ='ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('');
   $('#idx').innerHTML=list.length>8?AZ.map(l=>`<span data-l="${l}" class="${g[l]?'has':''}">${l}</span>`).join(''):'';
@@ -412,7 +422,7 @@ $('#idx').addEventListener('click',e=>jump(e.target));
 /* ---------- sheets ---------- */
 const openS=id=>$(id).classList.add('open');
 const closeS=id=>$(id).classList.remove('open');
-document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{const s=b.closest('.sheet');s.classList.remove('open');if(s.id==='sDetail'){S.show=false;setTimeout(()=>{if(!s.classList.contains('open')){$('#dPw').textContent=''}},350)}});
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{const s=b.closest('.sheet');s.classList.remove('open');if(s.id==='sDetail'){S.shown=new Set();setTimeout(()=>{if(!s.classList.contains('open')){$('#dAcc').innerHTML=''}},350)}if(s.id==='sEdit')setTimeout(()=>{if(!s.classList.contains('open'))$('#eAcc').innerHTML=''},350)});
 
 /* clipboard */
 async function copy(t){
@@ -421,25 +431,43 @@ async function copy(t){
 }
 
 /* ---------- detail ---------- */
+const COPY_SVG='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 8V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v7a3 3 0 0 0 3 3h2"/></svg>';
 function findE(id){return S.vault.entries.find(e=>e.id===id)}
-function paintPw(){const e=findE(S.cur);if(!e)return;$('#dPw').textContent=S.show?(e.password||'—'):(e.password?'•'.repeat(Math.min(e.password.length,14)):'—');$('#dEye').innerHTML=S.show?EYE_OFF:EYE}
-function openDetail(id){
-  const e=findE(id);if(!e)return;S.cur=id;S.show=false;
-  const L=letterOf(e.name);$('#dAv').textContent=L==='#'?(e.name.charAt(0)||'#'):L;
-  $('#dName').textContent=e.name;$('#dCat').textContent=e.cat||'Sans catégorie';$('#dEmail').textContent=e.email||'—';
-  paintPw();openS('#sDetail');
+const dots=p=>p?'•'.repeat(Math.min(p.length,14)):'—';
+function paintDetail(){
+  const e=findE(S.cur);if(!e)return;const many=e.acc.length>1;
+  $('#dAcc').innerHTML=e.acc.map((a,i)=>{const sh=S.shown.has(i);return `
+    ${many||a.label?`<div class="cardh">${esc(a.label||('Accès '+(i+1)))}</div>`:''}
+    <div class="card">
+      <div class="kv"><div class="l"><div class="k">Email / identifiant</div><div class="v">${esc(a.email||'—')}</div></div>
+        <button class="mini" data-cp="email" data-i="${i}" aria-label="Copier">${COPY_SVG}</button></div>
+      <div class="kv"><div class="l"><div class="k">Mot de passe</div><div class="v mono">${esc(sh?(a.password||'—'):dots(a.password))}</div></div>
+        <button class="mini" data-eye="${i}" aria-label="Afficher">${sh?EYE_OFF:EYE}</button>
+        <button class="mini" data-cp="password" data-i="${i}" aria-label="Copier">${COPY_SVG}</button></div>
+    </div>`}).join('');
 }
-$('#dEye').onclick=()=>{S.show=!S.show;paintPw()};
-document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{const e=findE(S.cur);if(!e)return;const v=e[b.dataset.copy];if(v)copy(v);else toast('Champ vide')});
+function openDetail(id){
+  const e=findE(id);if(!e)return;S.cur=id;S.shown=new Set();
+  const L=letterOf(e.name);$('#dAv').textContent=L==='#'?(e.name.charAt(0)||'#'):L;
+  $('#dName').textContent=e.name;
+  $('#dCat').textContent=(e.cat||'Sans catégorie')+(e.acc.length>1?` · ${e.acc.length} accès`:'');
+  paintDetail();openS('#sDetail');
+}
+$('#dAcc').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;const e=findE(S.cur);if(!e)return;
+  if(b.dataset.eye!=null){const i=+b.dataset.eye;S.shown.has(i)?S.shown.delete(i):S.shown.add(i);paintDetail();return}
+  if(b.dataset.cp){const v=(e.acc[+b.dataset.i]||{})[b.dataset.cp];if(v)copy(v);else toast('Champ vide')}
+});
 $('#dEdit').onclick=()=>openEdit(S.cur);
+$('#dAdd').onclick=()=>openEdit(S.cur,true);
 $('#dDel').onclick=async()=>{
   const e=findE(S.cur);if(!e)return;
-  if(!await ask({title:`Supprimer ${e.name} ?`,msg:'Cette action est définitive.',ok:'Supprimer',danger:true}))return;
+  if(!await ask({title:`Supprimer ${e.name} ?`,msg:e.acc.length>1?`Ses ${e.acc.length} accès seront supprimés. Cette action est définitive.`:'Cette action est définitive.',ok:'Supprimer',danger:true}))return;
   S.vault.entries=S.vault.entries.filter(x=>x.id!==e.id);await save();closeS('#sDetail');render();toast('Supprimé');
 };
 
 /* ---------- edit ---------- */
-let eCat='';
+let eCat='',draft=[];
 function paintCats(box,sel,onPick){
   box.innerHTML=S.vault.cats.map(c=>`<button type="button" class="chip${c===sel?' on':''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')+'<button type="button" class="chip" data-new="1">＋ Nouvelle</button>';
   box.onclick=async ev=>{const b=ev.target.closest('.chip');if(!b)return;
@@ -447,21 +475,47 @@ function paintCats(box,sel,onPick){
       if(!S.vault.cats.includes(v)){S.vault.cats.push(v);await save()}onPick(v);paintCats(box,v,onPick);return}
     const c=b.dataset.c;const v=(c===sel)?'':c;onPick(v);paintCats(box,v,onPick)};
 }
-function openEdit(id){
+const NOAUTO='autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"';
+function paintDraft(){
+  const many=draft.length>1;
+  $('#eAcc').innerHTML=draft.map((a,i)=>`
+    <div class="acch"><span>${many?'Accès '+(i+1):'Accès'}</span>${many?`<button type="button" data-rm="${i}">Retirer</button>`:''}</div>
+    <div class="accbox">
+      <input class="field" data-i="${i}" data-k="label" value="${esc(a.label)}" placeholder="Nom de l'accès (optionnel), ex. Perso" autocomplete="off">
+      <input class="field" data-i="${i}" data-k="email" value="${esc(a.email)}" placeholder="Email / identifiant" inputmode="email" ${NOAUTO}>
+      <div class="pw"><input class="field" data-i="${i}" data-k="password" type="${a._sh?'text':'password'}" value="${esc(a.password)}" placeholder="Mot de passe" ${NOAUTO}><button class="mini" type="button" data-eye="${i}" aria-label="Afficher">${a._sh?EYE_OFF:EYE}</button></div>
+    </div>`).join('');
+}
+$('#eAcc').addEventListener('input',ev=>{const t=ev.target;if(t.dataset.k)draft[+t.dataset.i][t.dataset.k]=t.value});
+$('#eAcc').addEventListener('click',async ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.eye!=null){const a=draft[+b.dataset.eye];a._sh=!a._sh;paintDraft();return}
+  if(b.dataset.rm!=null){const i=+b.dataset.rm,a=draft[i];
+    if((a.email||a.password)&&!await ask({title:`Retirer l'accès ${i+1} ?`,msg:"Il sera supprimé quand tu enregistreras.",ok:'Retirer',danger:true}))return;
+    draft.splice(i,1);paintDraft()}
+});
+$('#eAddAcc').onclick=()=>{draft.push({label:'',email:'',password:''});paintDraft();const f=$('#eAcc').querySelectorAll('input[data-k="email"]');f[f.length-1].focus()};
+function openEdit(id,addAcc){
   const e=id?findE(id):null;S.edit=id||null;
   $('#eTitle').textContent=e?'Modifier':'Nouveau compte';
-  $('#eName').value=e?e.name:'';$('#eEmail').value=e?e.email:'';$('#ePw').value=e?e.password:'';$('#ePw').type='password';$('#eEye').innerHTML=EYE;
+  $('#eName').value=e?e.name:'';
+  draft=e?e.acc.map(a=>({label:a.label||'',email:a.email||'',password:a.password||''})):[{label:'',email:'',password:''}];
+  if(addAcc)draft.push({label:'',email:'',password:''});
+  paintDraft();
   eCat=e?(e.cat||''):(S.cat!=='Tous'?S.cat:'');
   paintCats($('#eCats'),eCat,v=>eCat=v);
-  openS('#sEdit');if(!e)setTimeout(()=>$('#eName').focus(),350);
+  openS('#sEdit');
+  if(!e)setTimeout(()=>$('#eName').focus(),350);
+  else if(addAcc)setTimeout(()=>{const f=$('#eAcc').querySelectorAll('input[data-k="email"]');f[f.length-1].focus()},350);
 }
 $('#fab').onclick=()=>openEdit(null);
-$('#eEye').onclick=()=>{const i=$('#ePw');const sh=i.type==='password';i.type=sh?'text':'password';$('#eEye').innerHTML=sh?EYE_OFF:EYE};
 $('#eSave').onclick=async()=>{
   const name=$('#eName').value.trim();if(!name){toast('Donne un nom au compte');$('#eName').focus();return}
-  const data={name,email:$('#eEmail').value.trim(),password:$('#ePw').value,cat:eCat,updated:Date.now()};
+  let acc=draft.map(a=>({label:a.label.trim(),email:a.email.trim(),password:a.password})).filter(a=>a.label||a.email||a.password);
+  if(!acc.length)acc=[{label:'',email:'',password:''}];
+  const data={name,acc,cat:eCat,updated:Date.now()};
   if(S.edit){Object.assign(findE(S.edit),data)}else{const n={id:uid(),...data};S.vault.entries.push(n);S.cur=n.id}
-  await save();$('#ePw').value='';closeS('#sEdit');render();
+  await save();draft=[];closeS('#sEdit');render();
   if(S.edit)openDetail(S.edit);toast('Enregistré');
 };
 
@@ -487,7 +541,7 @@ $('#fileIn').onchange=async e=>{
   try{blob=JSON.parse(await f.text());if(blob.app!=='coffre')throw 0}catch(_){toast('Fichier non reconnu');return}
   const pw=await ask({title:'Restaurer',msg:'Mot de passe maître utilisé au moment de cette sauvegarde :',ok:'Restaurer',input:{type:'password',placeholder:'Mot de passe'}});
   if(pw==null)return;
-  let r;try{r=await unseal(blob,pw)}catch(_){toast('Mot de passe incorrect');return}
+  let r;try{r=await unseal(blob,pw);migrate(r.vault)}catch(_){toast('Mot de passe incorrect');return}
   const byId=new Map(S.vault.entries.map(x=>[x.id,x]));let add=0,upd=0;
   (r.vault.entries||[]).forEach(x=>{const cur=byId.get(x.id);if(!cur){S.vault.entries.push(x);add++}else if((x.updated||0)>(cur.updated||0)){Object.assign(cur,x);upd++}});
   (r.vault.cats||[]).forEach(c=>{if(!S.vault.cats.includes(c))S.vault.cats.push(c)});
@@ -551,7 +605,7 @@ function parseBlock(lines){
 }
 const NUM=/^\s*\d{1,3}\s*[-.)–:]\s*/;
 function parseLabeled(lines){
-  const out=[];let cur=null;const nu=()=>{cur={name:'',email:'',password:''};out.push(cur)};
+  const out=[];let cur=null;const nu=()=>{const nm=cur&&cur.name&&(cur.email||cur.password)?cur.name:'';cur={name:nm,email:'',password:''};out.push(cur)};
   for(const l of lines){
     if(LBL_PW.test(l)){if(!cur||cur.password)nu();cur.password=l.replace(LBL_PW,'').trim();continue}
     if(LBL_ID.test(l)){if(!cur||cur.email)nu();cur.email=l.replace(LBL_ID,'').trim();continue}
@@ -583,7 +637,7 @@ $('#goImport').onclick=()=>{closeS('#sSet');$('#iStep1').classList.remove('hidde
 $('#iParse').onclick=()=>{
   parsed=parseNotes($('#iText').value);
   if(!parsed.length){toast('Rien de reconnu');return}
-  const exist=new Set(S.vault.entries.map(e=>norm(e.name)+'|'+norm(e.email)));
+  const exist=new Set();S.vault.entries.forEach(e=>e.acc.forEach(a=>exist.add(norm(e.name)+'|'+norm(a.email))));
   $('#iInfo').textContent=`${parsed.length} compte${parsed.length>1?'s':''} trouvé${parsed.length>1?'s':''}. Vérifie et corrige si besoin (touche un champ pour le modifier), décoche ceux à ignorer.`;
   $('#iList').innerHTML=parsed.map((r,i)=>{const dup=exist.has(norm(r.name)+'|'+norm(r.email));return `<div class="pv"><input type="checkbox" data-i="${i}" ${dup?'':'checked'}><div class="t"><input class="f n" data-i="${i}" data-k="name" value="${esc(r.name)}" placeholder="Nom"><input class="f s" data-i="${i}" data-k="email" value="${esc(r.email)}" placeholder="Email" autocapitalize="off" autocorrect="off" spellcheck="false"><input class="f s" data-i="${i}" data-k="password" value="${esc(r.password)}" placeholder="Mot de passe" autocapitalize="off" autocorrect="off" spellcheck="false">${dup?'<div class="e" style="color:var(--sub);font-size:12px">Déjà présent</div>':''}</div></div>`}).join('');
   iCat='';paintCats($('#iCats'),iCat,v=>iCat=v);
@@ -594,8 +648,16 @@ $('#iBack').onclick=()=>{parsed=[];$('#iList').innerHTML='';$('#iStep2').classLi
 $('#iGo').onclick=async()=>{
   const sel=[...document.querySelectorAll('#iList input[type=checkbox]')].filter(c=>c.checked).map(c=>parsed[+c.dataset.i]);
   if(!sel.length){toast('Aucun compte coché');return}
-  const now=Date.now();sel.forEach(r=>S.vault.entries.push({id:uid(),name:r.name.trim()||'Sans nom',email:r.email.trim(),password:r.password,cat:iCat,updated:now}));
-  await save();parsed=[];$('#iList').innerHTML='';closeS('#sImp');render();toast(`${sel.length} compte${sel.length>1?'s':''} importé${sel.length>1?'s':''}`);
+  const now=Date.now();let nNew=0,nAdd=0;
+  sel.forEach(r=>{
+    const name=r.name.trim()||'Sans nom',a={label:'',email:r.email.trim(),password:r.password};
+    let e=S.vault.entries.find(x=>norm(x.name)===norm(name));
+    if(!e){e={id:uid(),name,acc:[],cat:iCat,updated:now};S.vault.entries.push(e);nNew++}
+    else{nAdd++;if(!e.cat&&iCat)e.cat=iCat;e.updated=now}
+    if(e.acc.length===1&&!e.acc[0].email&&!e.acc[0].password&&!e.acc[0].label)e.acc=[];
+    if(!e.acc.some(x=>norm(x.email)===norm(a.email)&&x.password===a.password))e.acc.push(a);
+  });
+  await save();parsed=[];$('#iList').innerHTML='';closeS('#sImp');render();toast(nAdd?`${nNew} nouveaux · ${nAdd} accès ajoutés`:`${nNew} compte${nNew>1?'s':''} importé${nNew>1?'s':''}`);
 };
 
 /* ---------- boot ---------- */
